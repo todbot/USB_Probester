@@ -9,9 +9,13 @@ inputs:
     description: 'Target architecture for naming: universal, amd64, arm64, x86_64, x64, etc.'
     required: true
   upload_to_release:
-    description: Upload to the latest GitHub release
+    description: Upload to a GitHub release
     required: false
     default: 'false'
+  release_tag:
+    description: Release tag to upload to (defaults to the latest release)
+    required: false
+    default: ''
   token:
     description: GitHub token (required when upload_to_release is true)
     required: false
@@ -20,15 +24,16 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Get latest release ID
-      id: latest-release
+    - name: Resolve release tag
+      id: release
       if: inputs.upload_to_release == 'true'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
+        TAG: ${{ inputs.release_tag }}
       run: |
-        id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[0].id')
-        echo "id=$id" >> "$GITHUB_OUTPUT"
+        [ -n "$TAG" ] || TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[0].tag_name')
+        echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
     - name: Stage artifacts
       id: stage
@@ -81,23 +86,23 @@ runs:
         if-no-files-found: warn
 
     - name: Upload GUI to release
-      if: inputs.upload_to_release == 'true' && steps.latest-release.outputs.id != ''
+      if: inputs.upload_to_release == 'true' && steps.release.outputs.tag != ''
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
       run: |
-        tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/${{ steps.latest-release.outputs.id }}" --jq '.tag_name')
+        tag="${{ steps.release.outputs.tag }}"
         for f in "${{ steps.stage.outputs.gui_dir }}"/*; do
           [ -f "$f" ] && gh release upload --clobber "$tag" "$f"
         done
 
     - name: Upload CLI to release
-      if: inputs.upload_to_release == 'true' && steps.latest-release.outputs.id != ''
+      if: inputs.upload_to_release == 'true' && steps.release.outputs.tag != ''
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
       run: |
-        tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/${{ steps.latest-release.outputs.id }}" --jq '.tag_name')
+        tag="${{ steps.release.outputs.tag }}"
         cli_src="${{ steps.stage.outputs.cli_dir }}/usb-probester-cli"
         cli_base="${{ steps.stage.outputs.cli_base }}"
         cli_upload="$RUNNER_TEMP/${cli_base}.zip"

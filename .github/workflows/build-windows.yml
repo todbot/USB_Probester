@@ -1,6 +1,8 @@
 name: Build Windows
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       sign_windows:
@@ -18,6 +20,8 @@ env:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      SIGN_WINDOWS: ${{ github.event_name == 'release' || inputs.sign_windows }}
     permissions:
       contents: write
 
@@ -26,7 +30,7 @@ jobs:
       - uses: ./.github/actions/setup-build
 
       - name: Cache Trusted Signing NuGet package
-        if: inputs.sign_windows
+        if: env.SIGN_WINDOWS == 'true'
         id: cache-tsc
         uses: actions/cache@v4
         with:
@@ -34,7 +38,7 @@ jobs:
           key: tsc-nuget-1.0.60
 
       - name: Configure Azure Trusted Signing
-        if: inputs.sign_windows
+        if: env.SIGN_WINDOWS == 'true'
         shell: pwsh
         run: |
           $pkgDir = "$env:RUNNER_TEMP\tsc-pkg"
@@ -86,5 +90,6 @@ jobs:
         with:
           os: windows
           arch: x64
-          upload_to_release: ${{ inputs.upload_to_release }}
+          upload_to_release: ${{ github.event_name == 'release' || inputs.upload_to_release }}
+          release_tag: ${{ github.event.release.tag_name }}
           token: ${{ secrets.GITHUB_TOKEN }}

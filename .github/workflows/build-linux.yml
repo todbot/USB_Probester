@@ -1,6 +1,8 @@
 name: Build Linux
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       upload_to_release:
@@ -44,5 +46,6 @@ jobs:
         with:
           os: linux
           arch: amd64
-          upload_to_release: ${{ inputs.upload_to_release }}
+          upload_to_release: ${{ github.event_name == 'release' || inputs.upload_to_release }}
+          release_tag: ${{ github.event.release.tag_name }}
           token: ${{ secrets.GITHUB_TOKEN }}

@@ -1,6 +1,8 @@
 name: Build macOS
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       sign_macos:
@@ -22,6 +24,9 @@ env:
 jobs:
   build:
     runs-on: macos-26
+    env:
+      SIGN_MACOS: ${{ github.event_name == 'release' || inputs.sign_macos }}
+      NOTARIZE_MACOS: ${{ github.event_name == 'release' || inputs.notarize_macos }}
     permissions:
       contents: write
 
@@ -32,7 +37,7 @@ jobs:
           rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - name: Import macOS signing certificate
-        if: inputs.sign_macos
+        if: env.SIGN_MACOS == 'true'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -58,11 +63,11 @@ jobs:
             -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
 
       - name: Set macOS signing env
-        if: inputs.sign_macos
+        if: env.SIGN_MACOS == 'true'
         run: echo "APPLE_SIGNING_IDENTITY=${{ secrets.APPLE_SIGNING_IDENTITY }}" >> "$GITHUB_ENV"
 
       - name: Set macOS notarization env
-        if: inputs.notarize_macos
+        if: env.NOTARIZE_MACOS == 'true'
         run: |
           echo "APPLE_ID=${{ secrets.APPLE_ID }}" >> "$GITHUB_ENV"
           echo "APPLE_PASSWORD=${{ secrets.APPLE_PASSWORD }}" >> "$GITHUB_ENV"
@@ -85,7 +90,7 @@ jobs:
             target/x86_64-apple-darwin/release/usb-probester-cli
 
       - name: Sign macOS CLI binary
-        if: inputs.sign_macos
+        if: env.SIGN_MACOS == 'true'
         run: |
           codesign --sign "$APPLE_SIGNING_IDENTITY" \
             --options runtime \
@@ -94,7 +99,7 @@ jobs:
             target/release/usb-probester-cli
 
       - name: Notarize macOS CLI binary
-        if: inputs.notarize_macos
+        if: env.NOTARIZE_MACOS == 'true'
         run: |
           ditto -c -k --keepParent target/release/usb-probester-cli \
             "$RUNNER_TEMP/usb-probester-cli-notarize.zip"
@@ -105,12 +110,13 @@ jobs:
             --wait
 
       - name: Delete macOS build keychain
-        if: always() && inputs.sign_macos && env.KEYCHAIN_PATH != ''
+        if: always() && env.SIGN_MACOS == 'true' && env.KEYCHAIN_PATH != ''
         run: security delete-keychain "$KEYCHAIN_PATH" || true
 
       - uses: ./.github/actions/stage-and-upload
         with:
           os: macos
           arch: universal
-          upload_to_release: ${{ inputs.upload_to_release }}
+          upload_to_release: ${{ github.event_name == 'release' || inputs.upload_to_release }}
+          release_tag: ${{ github.event.release.tag_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
