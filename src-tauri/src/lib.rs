@@ -38,6 +38,17 @@ fn write_text_file(path: String, content: String) -> Result<(), String> {
 }
 
 pub fn run() {
+    // WebKitGTK 2.52 stack-overflows when a page actually renders under the
+    // native Wayland GDK backend (seen alongside a
+    // `gdk_wayland_window_set_dbus_properties_libgtk_only` assertion warning).
+    // Disabling the DMABUF renderer / compositing does NOT help; only forcing
+    // the X11 (XWayland) backend avoids it. Set before GTK inits, and only if
+    // the user hasn't chosen a backend themselves.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("GDK_BACKEND").is_none() {
+        std::env::set_var("GDK_BACKEND", "x11");
+    }
+
     let builder = tauri_specta::Builder::<tauri::Wry>::new()
         .commands(tauri_specta::collect_commands![
             enumerate_usb,

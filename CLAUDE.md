@@ -61,6 +61,17 @@ tauri rejects the mismatch. Upgrade both halves together.
 is load-bearing on macOS 27, not a leftover. Removing it breaks
 `cargo build --release` with "can't find crate for `<x>_derive`" errors.
 
+On Linux/Wayland, WebKitGTK 2.52 stack-overflows when a page renders under the
+native Wayland GDK backend on some Mesa/GPU combos ("thread 'main' has
+overflowed its stack" right after a `gdk_wayland_window_set_dbus_properties_libgtk_only`
+assertion warning). `WEBKIT_DISABLE_DMABUF_RENDERER` /
+`WEBKIT_DISABLE_COMPOSITING_MODE` do NOT help — only forcing the X11 (XWayland)
+backend avoids it. `run()` in `src-tauri/src/lib.rs` sets `GDK_BACKEND=x11` on
+Linux (unless the user already set `GDK_BACKEND`) before GTK inits. NB: the
+crash only appears once real content renders (dev server / built `dist/`);
+running the binary with a blank webview hides it, so verify via `npm run
+tauridev`, not a bare binary launch.
+
 ## Useful commands
 
 ```bash
