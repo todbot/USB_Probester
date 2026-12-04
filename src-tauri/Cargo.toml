@@ -1,8 +1,11 @@
 [package]
 name = "usb-probester"
 version.workspace = true
-description = "A Tauri App"
-authors = ["you"]
+description = "Inspect attached USB devices and their descriptors, à la Apple's USB Prober"
+authors = ["Tod Kurt <tod@todbot.com>"]
+homepage = "https://github.com/todbot/USB_Probester"
+repository = "https://github.com/todbot/USB_Probester"
+license = "GPL-3.0-or-later"
 edition = "2021"
 
 [lib]

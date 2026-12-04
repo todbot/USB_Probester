@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.todbot.usb-probester</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <name>USB Probester</name>
+  <summary>Inspect attached USB devices and their descriptors</summary>
+
+  <description>
+    <p>
+      USB Probester recreates Apple's old USB Prober.app: a flat list of all
+      attached USB devices, where hubs and the devices behind them appear as
+      siblings.
+    </p>
+    <p>
+      Select any device to see a hierarchical view of its parsed descriptors:
+    </p>
+    <ul>
+      <li>Device descriptor</li>
+      <li>Configuration, interface, and endpoint descriptors</li>
+      <li>Class-specific descriptors (CDC, Audio, MIDI, HID)</li>
+      <li>Decoded HID report descriptors</li>
+    </ul>
+    <p>
+      Output can be copied or saved as USB Prober-style text or JSON. No
+      elevated privileges are required.
+    </p>
+  </description>
+
+  <!-- Must match the .desktop filename Tauri installs (derived from productName). -->
+  <launchable type="desktop-id">USB Probester.desktop</launchable>
+
+  <url type="homepage">https://github.com/todbot/USB_Probester</url>
+  <url type="bugtracker">https://github.com/todbot/USB_Probester/issues</url>
+  <url type="vcs-browser">https://github.com/todbot/USB_Probester</url>
+
+  <developer id="com.todbot">
+    <name>Tod Kurt</name>
+  </developer>
+
+  <categories>
+    <category>Development</category>
+    <category>Utility</category>
+  </categories>
+
+  <keywords>
+    <keyword>USB</keyword>
+    <keyword>descriptor</keyword>
+    <keyword>HID</keyword>
+    <keyword>hardware</keyword>
+    <keyword>prober</keyword>
+  </keywords>
+
+  <content_rating type="oars-1.1" />
+
+  <!--
+    To show screenshots in App Center, host PNGs and add, e.g.:
+    <screenshots>
+      <screenshot type="default">
+        <image>https://raw.githubusercontent.com/todbot/USB_Probester/main/docs/screenshot.png</image>
+        <caption>Device list with descriptor tree</caption>
+      </screenshot>
+    </screenshots>
+  -->
+
+  <releases>
+    <release version="0.4.0" date="2026-12-03" />
+  </releases>
+</component>
