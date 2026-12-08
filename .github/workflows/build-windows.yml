@@ -67,11 +67,16 @@ jobs:
             Select-Object -First 1).FullName
           if (-not $signtool) { throw "signtool.exe not found" }
 
-          $cmd = "`"$signtool`" sign /fd SHA256" +
-                 " /tr http://timestamp.acs.microsoft.com /td SHA256" +
-                 " /dlib `"$dlibPath`"" +
-                 " /dmdf `"$metaPath`""
-          echo "TAURI_SIGNING_WINDOWS_SIGN_COMMAND=$cmd" >> $env:GITHUB_ENV
+          $signCommand = @{
+            cmd  = $signtool
+            args = @("sign", "/fd", "SHA256",
+                     "/tr", "http://timestamp.acs.microsoft.com", "/td", "SHA256",
+                     "/dlib", $dlibPath, "/dmdf", $metaPath, "%1")
+          }
+          $confPath = "$env:RUNNER_TEMP/tauri-sign.json" -replace '\\', '/'
+          @{ bundle = @{ windows = @{ signCommand = $signCommand } } } |
+            ConvertTo-Json -Depth 10 | Set-Content $confPath
+          echo "TAURI_SIGN_CONFIG=$confPath" >> $env:GITHUB_ENV
 
           echo "AZURE_TENANT_ID=${{ secrets.AZURE_TENANT_ID }}"    >> $env:GITHUB_ENV
           echo "AZURE_CLIENT_ID=${{ secrets.AZURE_CLIENT_ID }}"    >> $env:GITHUB_ENV
@@ -81,10 +86,34 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: ${{ env.TAURI_SIGN_CONFIG && format('--config {0}', env.TAURI_SIGN_CONFIG) || '' }}
 
       - name: Build CLI
         shell: bash
         run: cargo build --release -p usb-cli
+
+      - name: Sign CLI
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          $sign = (Get-Content $env:TAURI_SIGN_CONFIG | ConvertFrom-Json).bundle.windows.signCommand
+          $signArgs = $sign.args -replace '%1', 'target/release/usb-probester-cli.exe'
+          & $sign.cmd @signArgs
+          exit $LASTEXITCODE
+
+      - name: Verify signatures
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          $files = "target/release/bundle/nsis/*-setup.exe",
+                   "target/release/bundle/msi/*.msi",
+                   "target/release/usb-probester-cli.exe"
+          foreach ($f in $files) {
+            $sigs = Get-AuthenticodeSignature $f
+            $sigs | Format-List Path, Status, StatusMessage
+            if (-not $sigs -or $sigs.Status -ne 'Valid') { throw "not validly signed: $f" }
+          }
 
       - uses: ./.github/actions/stage-and-upload
         with:
