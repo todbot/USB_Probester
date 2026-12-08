@@ -69,7 +69,7 @@ jobs:
 
           $signCommand = @{
             cmd  = $signtool
-            args = @("sign", "/fd", "SHA256",
+            args = @("sign", "/v", "/debug", "/fd", "SHA256",
                      "/tr", "http://timestamp.acs.microsoft.com", "/td", "SHA256",
                      "/dlib", $dlibPath, "/dmdf", $metaPath, "%1")
           }
@@ -82,17 +82,11 @@ jobs:
           echo "AZURE_CLIENT_ID=${{ secrets.AZURE_CLIENT_ID }}"    >> $env:GITHUB_ENV
           echo "AZURE_CLIENT_SECRET=${{ secrets.AZURE_CLIENT_SECRET }}" >> $env:GITHUB_ENV
 
-      - name: Build Tauri app
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          args: ${{ env.TAURI_SIGN_CONFIG && format('--config {0}', env.TAURI_SIGN_CONFIG) || '' }}
-
       - name: Build CLI
         shell: bash
         run: cargo build --release -p usb-cli
 
+      # before the Tauri build, which hides signtool's output on failure
       - name: Sign CLI
         if: env.SIGN_WINDOWS == 'true'
         shell: pwsh
@@ -101,6 +95,13 @@ jobs:
           $signArgs = $sign.args -replace '%1', 'target/release/usb-probester-cli.exe'
           & $sign.cmd @signArgs
           exit $LASTEXITCODE
+
+      - name: Build Tauri app
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: ${{ env.TAURI_SIGN_CONFIG && format('--config {0}', env.TAURI_SIGN_CONFIG) || '' }}
 
       - name: Verify signatures
         if: env.SIGN_WINDOWS == 'true'
