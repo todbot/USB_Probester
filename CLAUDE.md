@@ -72,6 +72,30 @@ crash only appears once real content renders (dev server / built `dist/`);
 running the binary with a blank webview hides it, so verify via `npm run
 tauridev`, not a bare binary launch.
 
+## Windows code signing (CI)
+
+`build-windows.yml` signs via Azure Trusted Signing (signtool + the
+`Azure.CodeSigning.Dlib` NuGet plugin). Same Azure account and cert profile
+as Blink1Control2, so the signer shows as ThingM Corporation.
+
+- Tauri only signs via `bundle.windows.signCommand`. Env vars like
+  `TAURI_SIGNING_WINDOWS_SIGN_COMMAND` are silently ignored and the build
+  still passes unsigned (how 0.4 and 0.4.1 first shipped).
+- `signCommand` is written to a temp JSON and passed with `--config` in CI
+  only, so local Windows builds stay unsigned and don't need Azure.
+- Use the `{cmd, args}` form: the string form splits on spaces, which breaks
+  on `C:\Program Files (x86)\...`. `%1` must be its own arg.
+- Tauri hides signtool's stdout on failure (just "unexpected internal
+  error"). The CLI is signed *before* the Tauri build so the real Azure error
+  shows up in the "Sign CLI" step log, and fails in ~2 min instead of ~6.
+- 403 Forbidden from the dlib = login works but the endpoint/account/profile
+  secrets are wrong, or the app lacks the Certificate Profile Signer role.
+- "Verify signatures" fails the job if the setup exe, MSI or CLI isn't
+  validly signed, before anything is uploaded.
+- To re-sign an existing release's Windows assets, dispatch Build Windows
+  with `sign_windows` and `upload_to_release` on. It clobbers the *latest*
+  release and builds from the chosen ref, not the tag.
+
 ## Useful commands
 
 ```bash
